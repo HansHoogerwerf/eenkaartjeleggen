@@ -178,7 +178,7 @@ Notes:
 
 | Component | Technology |
 |---|---|
-| Language | Python; Docker image uses `python:3.12-slim`; GitHub Actions uses Python 3.11 |
+| Language | Python; Docker image and GitHub Actions use Python 3.14 |
 | Web framework | Flask 3.1.2 |
 | Real-time | Flask-SocketIO |
 | Async runtime | Gevent + gevent-websocket |
@@ -482,7 +482,7 @@ Training `.npz` files and intermediate `.pt` files are ignored.
 `Dockerfile`
 
 ```dockerfile
-FROM python:3.12-slim
+FROM python:3.14-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

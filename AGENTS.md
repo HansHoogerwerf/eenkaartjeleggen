@@ -194,12 +194,12 @@ equal on both sides and is far less noisy (see `docs/neural-v4-campaign.md`).
 
 ## Deployment Notes
 
-- Docker image uses `python:3.12-slim`. Runtime dependencies in
+- Docker image uses `python:3.14-slim`. Runtime dependencies in
   `requirements.txt` are pinned on purpose: the VPS rebuilds the image on
   every deploy, and an unpinned gunicorn upgrade (26.x moved `packaging` into
   its `gevent` extra) once broke the acceptance deploy. Bump pins
   deliberately and keep `gunicorn[gevent]`.
-- GitHub Actions uses Python 3.11.
+- GitHub Actions uses Python 3.14 as well; numpy 2.5 needs at least 3.12.
 - Production deploy goes through `scripts/deploy.sh`.
 - Gunicorn must use one worker because WebSocket connections and rooms are process-local.
 - Acceptance deploy currently does not run the unittest/benchmark job before deploying from `develop`.

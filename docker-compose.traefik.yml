@@ -1,7 +1,7 @@
 services:
   traefik:
     container_name: traefik
-    image: traefik:latest
+    image: traefik:v3.8.3
     restart: unless-stopped
     command:
       - "--providers.docker=true"
