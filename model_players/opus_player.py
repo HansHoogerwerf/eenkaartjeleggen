@@ -150,6 +150,7 @@ class OpusPlayer(AIPlayer):
         mr0 = float(self.roem_pts[self.team])
         ot0 = float(self.trick_pts[1 - self.team])
         or0 = float(self.roem_pts[1 - self.team])
+        won0 = bool(self.tricks_won[self.team]) | 2 * bool(self.tricks_won[1 - self.team])
 
         totals: dict[str, float] = {str(c): 0.0 for c in legal}
         worst: dict[str, float] = {str(c): float("inf") for c in legal}
@@ -177,7 +178,7 @@ class OpusPlayer(AIPlayer):
                 tc = trick_prefix + [(self.seat_idx, card)]
                 score = self._dd_search(
                     test_hands, tc, next_after_me, trump, depth,
-                    mt0, mr0, ot0, or0, float("-inf"), float("inf"),
+                    mt0, mr0, ot0, or0, won0, float("-inf"), float("inf"),
                 )
                 totals[cs] += score
                 counts[cs] += 1
@@ -267,13 +268,15 @@ class OpusPlayer(AIPlayer):
         mr: float,
         ot: float,
         orr: float,
+        won: int,
         alpha: float,
         beta: float,
     ) -> float:
         """Alpha-beta double-dummy search from our team's perspective.
 
         Tracks absolute trick/roem points per team (mt/mr ours, ot/orr theirs)
-        so the true end of round applies pit (+100 for all trick points) and nat
+        and who won a trick (won: 1 = us, 2 = them, 3 = both), so the true end
+        of round applies pit (+100 for winning all 8 tricks) and nat
         (the declarer must strictly outscore), matching real scoring.  No
         transposition table: with nat/pit applied the value is path-dependent.
         """
@@ -290,16 +293,18 @@ class OpusPlayer(AIPlayer):
             if SEAT_TEAMS[winner_seat] == self.team:
                 mt += pts
                 mr += roem
+                won |= 1
             else:
                 ot += pts
                 orr += roem
+                won |= 2
             if empty:
-                return self._dd_terminal(mt, mr, ot, orr)
+                return self._dd_terminal(mt, mr, ot, orr, won)
             if tricks_remaining <= 1:
                 return (mt + mr) - (ot + orr) + self._dd_leaf(hands, trump)
             return self._dd_search(
                 hands, [], winner_seat, trump, tricks_remaining - 1,
-                mt, mr, ot, orr, alpha, beta,
+                mt, mr, ot, orr, won, alpha, beta,
             )
 
         if all(len(h) == 0 for h in hands.values()):
@@ -327,7 +332,7 @@ class OpusPlayer(AIPlayer):
             self._remove_card(new_hands[next_seat], str(card))
             val = self._dd_search(
                 new_hands, trick_cards + [(next_seat, card)], (next_seat + 1) % 4,
-                trump, tricks_remaining, mt, mr, ot, orr, alpha, beta,
+                trump, tricks_remaining, mt, mr, ot, orr, won, alpha, beta,
             )
             if is_max:
                 if val > best:
@@ -343,11 +348,11 @@ class OpusPlayer(AIPlayer):
                 break
         return best
 
-    def _dd_terminal(self, mt: float, mr: float, ot: float, orr: float) -> float:
+    def _dd_terminal(self, mt: float, mr: float, ot: float, orr: float, won: int) -> float:
         """End-of-round value from our perspective, with pit and nat applied."""
-        if mt >= TRICK_CARD_TOTAL:
-            mr += 100.0                       # pit: our team took every trick point
-        if ot >= TRICK_CARD_TOTAL:
+        if mt >= TRICK_CARD_TOTAL and not won & 2:
+            mr += 100.0                       # pit: they won no trick
+        if ot >= TRICK_CARD_TOTAL and not won & 1:
             orr += 100.0
         my_total = mt + mr
         op_total = ot + orr
@@ -477,6 +482,7 @@ class OpusPlayer(AIPlayer):
         hands = {seat: list(cards) for seat, cards in hands.items()}
         trick_pts = [0, 0]
         roem_pts = [0, 0]
+        tricks_won = [0, 0]
         cur_leader = leader
 
         for t in range(8):
@@ -495,13 +501,14 @@ class OpusPlayer(AIPlayer):
             wteam = SEAT_TEAMS[winner_seat]
             pts = sum(c.points(trump) for _, c in trick)
             trick_pts[wteam] += pts + (10 if t == 7 else 0)
+            tricks_won[wteam] += 1
             roem_items = find_roem([c for _, c in trick], trump)
             if roem_items:
                 roem_pts[wteam] += sum(p for _, p in roem_items)
             cur_leader = winner_seat
 
         for team in (0, 1):
-            if trick_pts[team] == TRICK_CARD_TOTAL:
+            if tricks_won[team] == 8:
                 roem_pts[team] += 100  # pit bonus
 
         declaring = self.team

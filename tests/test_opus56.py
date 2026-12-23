@@ -36,19 +36,39 @@ class RandomPlayer(main.Player):
         return RandomPlayer.rng.choice(SUITS)
 
 
+class ScriptedPlayer(RandomPlayer):
+    """Plays its first legal card in the order of HANDS; South takes spades."""
+    # South loses only the first trick (7-8-7-9, no points) and trumps the rest.
+    HANDS = ["7♥ J♠ 9♠ A♠ 10♠ K♠ Q♠ 8♠", "8♥ 7♠ 7♦ 8♦ 10♥ J♥ Q♥ K♥",
+             "7♣ 8♣ 9♣ 10♣ J♣ Q♣ K♣ A♣", "9♥ 9♦ 10♦ J♦ Q♦ K♦ A♦ A♥"]
+
+    def choose_card(self, trick, trump):
+        legal = self.legal_moves(trick, trump)
+        card = min(legal, key=lambda c: self.HANDS[self.seat_idx].split().index(str(c)))
+        self.hand.remove(card)
+        RandomPlayer.log.append((self.seat_idx, {str(c) for c in legal}, str(card)))
+        return card
+
+    def choose_trump(self, suit, forced):
+        return self.seat_idx == 0 and suit == "♠"
+
+    def choose_forced_suit(self):
+        return "♠"
+
+
 @unittest.skipUnless(_TORCH_OK, "PyTorch not importable")
 class SimulatorMatchesEngine(unittest.TestCase):
-    def _round(self, seed, variant):
+    def _round(self, seed, variant, player=RandomPlayer, first=None):
         rng = RandomPlayer.rng = random.Random(seed)
         RandomPlayer.log = []
         for k in ("AI_BID_DELAY", "AI_PLAY_DELAY", "TRICK_CLEAR_DELAY"):
             setattr(main, k, 0.0)
         game = main.KlaverjasGame(human_seats={}, log_fn=lambda *a, **k: None,
                                   game_seed=seed, rules_variant=variant)
-        game.players = [RandomPlayer(str(i), i % 2, i) for i in range(4)]
+        game.players = [player(str(i), i % 2, i) for i in range(4)]
         for p in game.players:
             p.rules_variant = variant
-        first = rng.randrange(4)
+        first = rng.randrange(4) if first is None else first
         t0, t1, _, _ = game._play_round(first, seed + 1, (first + 3) % 4, 1)
         rec = game.replay_data["rounds"][-1]
         trump = SUITS.index(rec["trump"])
@@ -72,6 +92,18 @@ class SimulatorMatchesEngine(unittest.TestCase):
             self.assertFalse(bool((st.hands & ~st.poss).any()))
             st.step(t(card_id[card]))
         self.assertEqual(float(st.result()[0]), t0 - t1)
+        return st
+
+    def test_no_pit_after_losing_a_worthless_trick(self):
+        def deal(deck, players, size):
+            cards = {str(main.Card(s, r)): main.Card(s, r) for s in SUITS for r in RANKS}
+            return [[cards[c] for c in hand.split()] for hand in ScriptedPlayer.HANDS]
+        for variant in ("rotterdam", "amsterdam"):
+            with mock.patch.object(main.Deck, "deal", deal):
+                st = self._round(1, variant, ScriptedPlayer, first=0)
+            self.assertEqual((st.pts[0].tolist(), st.taken[0].tolist()), ([162, 0], [7, 1]))
+            # All points but no pit, and 20 roem (7-8-9) to the others.
+            self.assertEqual(float(st.result()[0]), 162 - 20)
 
     def test_rotterdam(self):
         for seed in range(150):

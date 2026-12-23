@@ -245,6 +245,7 @@ class MythosPlayer(AIPlayer):
         mr0 = float(self.roem_pts[self.team])
         ot0 = float(self.trick_pts[1 - self.team])
         or0 = float(self.roem_pts[1 - self.team])
+        won0 = bool(self.tricks_won[self.team]) | 2 * bool(self.tricks_won[1 - self.team])
 
         totals = {c: 0.0 for c in legal_int}
         done = 0
@@ -258,7 +259,7 @@ class MythosPlayer(AIPlayer):
                     hands[me].remove(c)
                     trick_int.append((me, c))
                     v = self._ab(hands, trick_int, nxt, tricks_left,
-                                 mt0, mr0, ot0, or0, -1e18, 1e18)
+                                 mt0, mr0, ot0, or0, won0, -1e18, 1e18)
                     trick_int.pop()
                     hands[me].append(c)
                     vals[c] = v
@@ -277,7 +278,8 @@ class MythosPlayer(AIPlayer):
         return back[pick]
 
     def _ab(self, hands, trick, next_seat, tricks_left,
-            mt, mr, ot, orr, alpha, beta):
+            mt, mr, ot, orr, won, alpha, beta):
+        """won: sides that won a trick so far (1 = ours, 2 = theirs, 3 = both)."""
         eff = self._eff
         pts = self._pts
         t = self._t
@@ -293,15 +295,17 @@ class MythosPlayer(AIPlayer):
             if _TEAM[wseat] == self.team:
                 mt += p
                 mr += roem
+                won |= 1
             else:
                 ot += p
                 orr += roem
+                won |= 2
             if empty:
-                return self._terminal(mt, mr, ot, orr)
+                return self._terminal(mt, mr, ot, orr, won)
             if tricks_left <= 1:
                 return (mt + mr) - (ot + orr) + self._leaf(hands)
             return self._ab(hands, [], wseat, tricks_left - 1,
-                            mt, mr, ot, orr, alpha, beta)
+                            mt, mr, ot, orr, won, alpha, beta)
 
         self._nodes += 1
         if (self._nodes & 255) == 0 and time.perf_counter() > self._deadline:
@@ -323,7 +327,7 @@ class MythosPlayer(AIPlayer):
                 hand.remove(c)
                 trick.append((next_seat, c))
                 v = self._ab(hands, trick, nxt, tricks_left,
-                             mt, mr, ot, orr, alpha, beta)
+                             mt, mr, ot, orr, won, alpha, beta)
                 trick.pop()
                 hand.append(c)
                 if v > best:
@@ -339,7 +343,7 @@ class MythosPlayer(AIPlayer):
                 hand.remove(c)
                 trick.append((next_seat, c))
                 v = self._ab(hands, trick, nxt, tricks_left,
-                             mt, mr, ot, orr, alpha, beta)
+                             mt, mr, ot, orr, won, alpha, beta)
                 trick.pop()
                 hand.append(c)
                 if v < best:
@@ -350,11 +354,11 @@ class MythosPlayer(AIPlayer):
                     break
             return best
 
-    def _terminal(self, mt, mr, ot, orr):
+    def _terminal(self, mt, mr, ot, orr, won):
         """End-of-round value with pit and nat applied (from our perspective)."""
-        if mt >= TRICK_CARD_TOTAL:
+        if mt >= TRICK_CARD_TOTAL and not won & 2:      # pit: they won no trick
             mr += 100.0
-        if ot >= TRICK_CARD_TOTAL:
+        if ot >= TRICK_CARD_TOTAL and not won & 1:
             orr += 100.0
         my_total = mt + mr
         op_total = ot + orr
@@ -576,6 +580,7 @@ class MythosPlayer(AIPlayer):
         hands = [list(h) for h in hands]
         tp = [0, 0]
         rp = [0, 0]
+        won = [0, 0]
         for trick_i in range(8):
             trick: list[tuple[int, int]] = []
             for k in range(4):
@@ -588,10 +593,11 @@ class MythosPlayer(AIPlayer):
             wteam = _TEAM[wseat]
             p = sum(pts[c] for _, c in trick) + (10 if trick_i == 7 else 0)
             tp[wteam] += p
+            won[wteam] += 1
             rp[wteam] += _trick_roem_int([c for _, c in trick], t)
             leader = wseat
         for tm in (0, 1):
-            if tp[tm] == TRICK_CARD_TOTAL:
+            if won[tm] == 8:
                 rp[tm] += 100
         tot = [tp[0] + rp[0], tp[1] + rp[1]]
         if tot[dteam] <= tot[1 - dteam]:

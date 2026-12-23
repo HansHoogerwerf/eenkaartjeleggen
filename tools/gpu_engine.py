@@ -16,7 +16,7 @@ Rotterdam rules (strict):
 Scoring (matches main.py):
   - Roem (stuk / sequences / four of a kind) is awarded PER TRICK, for the four
     cards on the table, to the team that wins the trick.
-  - Pit: +100 roem for taking all 162 trick points.
+  - Pit: +100 roem for winning all 8 tricks.
   - Nat: the declaring team must strictly outscore the opponents on
     trick points + roem; otherwise it scores 0 and the opponents get
     162 + all roem.
@@ -158,6 +158,7 @@ class KlaverjasGPUEngine:
         self.opponent_voids  = Z(B, 4, 4)           # [B,seat,suit]
         self.roem_pts        = T(B, 2)
         self.trick_pts       = T(B, 2)
+        self.tricks_won      = T(B, 2)
         self.game_scores     = T(B, 2)
         self.round_num       = I(B)
         self.dealer          = I(B)
@@ -715,6 +716,7 @@ class KlaverjasGPUEngine:
             mask = active & (winner_team == t)
             self.trick_pts[ar, t] += torch.where(mask, trick_total,
                                                   torch.zeros_like(trick_total))
+            self.tricks_won[ar, t] += mask.int()
             self.roem_pts[ar, t] += torch.where(mask, trick_roem,
                                                  torch.zeros_like(trick_roem))
 
@@ -758,13 +760,13 @@ class KlaverjasGPUEngine:
         decl_roem  = self.roem_pts[ar, decl]
         opp_roem   = self.roem_pts[ar, opp]
 
-        # Pit bonus: +100 roem to whichever team took all 162 trick points
-        # (matches main.py line 2163). Added as roem so it correctly propagates
+        # Pit bonus: +100 roem to whichever team won all 8 tricks (as main.py:
+        # a lost trick can be worth 0 points, so the points do not prove it). Added as roem so it correctly propagates
         # into the nat penalty (nat_opp = 162 + total_roem) when applicable.
         pit_bonus  = torch.full_like(decl_roem, 100)
         zero_roem  = torch.zeros_like(decl_roem)
-        decl_pit   = active & (decl_trick == 162)
-        opp_pit    = active & (opp_trick  == 162)
+        decl_pit   = active & (decl_trick == 162) & (self.tricks_won[ar, opp] == 0)
+        opp_pit    = active & (opp_trick  == 162) & (self.tricks_won[ar, decl] == 0)
         decl_roem  = decl_roem + torch.where(decl_pit, pit_bonus, zero_roem)
         opp_roem   = opp_roem  + torch.where(opp_pit,  pit_bonus, zero_roem)
         total_roem = decl_roem + opp_roem
@@ -852,6 +854,7 @@ class KlaverjasGPUEngine:
         self.played.masked_fill_(active.unsqueeze(1), 0.0)
         self.opponent_voids.masked_fill_(active.view(-1, 1, 1), 0.0)
         self.trick_pts.masked_fill_(active.unsqueeze(1), 0)
+        self.tricks_won.masked_fill_(active.unsqueeze(1), 0)
         self.roem_pts.masked_fill_(active.unsqueeze(1), 0)
         self.round_num.copy_(torch.where(
             active, self.round_num + 1, self.round_num))
