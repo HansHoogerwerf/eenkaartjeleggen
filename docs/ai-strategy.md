@@ -407,7 +407,7 @@ Before committing a trump or high card to win a trick, the AI checks whether it 
 
 ---
 
-## Net-Rollout Search (public `neural` opponent)
+## Net-Rollout Search (public `neural` opponent, shown as "Fable")
 
 Since the v4 campaign (Sept 2026) the public `neural` opponent is
 `PIMCNetPlayer` (`model_players/pimc_player.py`, search in `neural/pimc.py`):

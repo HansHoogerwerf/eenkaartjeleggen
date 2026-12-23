@@ -40,9 +40,12 @@ try:
 except Exception:
     pass
 
-# Register the drop-in model players so "opus" / "mythos" / "neural" are
+# Register the drop-in model players so "opus" / "neural" / "opus56" are
 # selectable AI opponents (populates main.AI_PLAYER_FACTORIES).
 import model_players.registry  # noqa: F401,E402
+
+# Load the OpusV2 network now too, so the first game does not wait for it.
+model_players.registry.preload()
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = CONFIG.server.secret_key

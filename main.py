@@ -89,6 +89,9 @@ class Player(ABC):
     def observe_trick_play(self, player_idx: int, card: Card, lead_suit: str | None) -> None:
         """Called after each card in a trick — subclasses can override for tracking."""
 
+    def observe_bid(self, player_idx: int, suit: str, declared: bool, forced: bool) -> None:
+        """Called after each bid (public information) — subclasses can override for tracking."""
+
     def start_round(self) -> None:
         """Reset per-round state."""
         self.played_cards.clear()
@@ -1975,8 +1978,8 @@ class AIPlayer(Player):
 # External player implementations register a factory here keyed by the
 # ai_strength string.  make_ai_player() consults this before falling back to the
 # built-in AIPlayer profiles, so a drop-in player can be selected exactly like a
-# strength level.  (The web app maps "opus"/"mythos" to drop-in classes this way;
-# "neural" stays a built-in profile and needs no factory.)  Factories are called
+# strength level.  (The web app maps its public opponents to drop-in classes this
+# way, see model_players/registry.py.)  Factories are called
 # with keyword args (name, team, seat_idx, rng_seed, signal_profile) and must
 # return a Player; KlaverjasGame sets rules_variant on the result afterwards.
 AI_PLAYER_FACTORIES: dict = {}
@@ -2197,6 +2200,8 @@ class KlaverjasGame:
                         "declare": bool(declared),
                         "forced": False,
                     })
+                for p in self.players:
+                    p.observe_bid(bidder_idx, suit, bool(declared), False)
 
                 if declared:
                     self.log(
@@ -2220,6 +2225,8 @@ class KlaverjasGame:
         player = self.players[first_bidder]
         self.notify("forced_pick", {"player_idx": first_bidder})
         forced_suit = player.choose_forced_suit()
+        for p in self.players:
+            p.observe_bid(first_bidder, forced_suit, True, True)
         self.log(
             f"  {player.name} is forced to declare: {forced_suit} ({SUIT_NAMES[forced_suit]})",
             "trump",

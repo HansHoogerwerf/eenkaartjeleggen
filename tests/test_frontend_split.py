@@ -14,8 +14,9 @@ class TestFrontendSplit(unittest.TestCase):
         self.assertNotIn('data-strength="expert_v2"', html)
         # Public AI opponents are the model players (neural is the default).
         self.assertIn('data-strength="opus"', html)
-        self.assertIn('data-strength="mythos"', html)
         self.assertIn('data-strength="neural"', html)
+        self.assertIn('data-strength="opus56"', html)
+        self.assertNotIn('data-strength="mythos"', html)
 
     def test_split_files_exist(self):
         self.assertTrue(Path("static/game_state.js").exists())
