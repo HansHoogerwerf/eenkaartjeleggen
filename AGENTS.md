@@ -22,8 +22,8 @@ by `app.py`):
 | Public option | Shown as | Implementation |
 |---|---|---|
 | `opus` | Opus | `model_players/opus_player.py` — PIMC double-dummy card play + its own MC nat-aware bidder |
-| `neural` (default) | Fable | `model_players/pimc_player.py` — the neural net with **net-rollout search** for the first tricks (`neural/pimc.py`: the net proposes, playouts by the same net over 64 sampled deals judge, 128 on CUDA), **Mythos's** exact nat-aware search from 5 cards down, Mythos's MC bidder. `NEURAL_SEARCH=0` gives the plain net (`model_players/neural_mythos_player.py`) |
-| `opus56` | OpusV2 | `model_players/opus56_player.py` + `opus56_engine.py` — self-taught bidding and card networks (`models/opus56.pt`, trained by `tools/train_opus56.py`) + search over deals weighted by the others' bids and cards. `OPUS56_WORLDS=0` gives the plain networks. Falls back to `neural` without PyTorch or the network file |
+| `neural` | Fable | `model_players/pimc_player.py` — the neural net with **net-rollout search** for the first tricks (`neural/pimc.py`: the net proposes, playouts by the same net over 64 sampled deals judge, 128 on CUDA), **Mythos's** exact nat-aware search from 5 cards down, Mythos's MC bidder. `NEURAL_SEARCH=0` gives the plain net (`model_players/neural_mythos_player.py`) |
+| `opus56` (default) | OpusV2 | `model_players/opus56_player.py` + `opus56_engine.py` — self-taught bidding and card networks (`models/opus56.pt`, trained by `tools/train_opus56.py`) + search over deals weighted by the others' bids and cards. `OPUS56_WORLDS=0` gives the plain networks. Falls back to `neural` without PyTorch or the network file |
 
 Only `opus`, `neural`, and `opus56` should be exposed by the app or accepted
 through `CONFIG.room.allowed_ai_strengths`. `mythos`

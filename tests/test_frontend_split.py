@@ -12,10 +12,10 @@ class TestFrontendSplit(unittest.TestCase):
         self.assertIn('id="lobby-ai-picker"', html)
         self.assertIn('id="lobby-ai-display"', html)
         self.assertNotIn('data-strength="expert_v2"', html)
-        # Public AI opponents are the model players (neural is the default).
+        # Public AI opponents are the model players (opus56 is the default).
         self.assertIn('data-strength="opus"', html)
         self.assertIn('data-strength="neural"', html)
-        self.assertIn('data-strength="opus56"', html)
+        self.assertIn('class="btn-declare ai-btn active" data-strength="opus56"', html)
         self.assertNotIn('data-strength="mythos"', html)
 
     def test_split_files_exist(self):
