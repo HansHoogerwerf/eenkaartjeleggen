@@ -5,6 +5,8 @@ import random
 import unittest
 from unittest import mock
 
+import numpy as np
+
 import main
 from klaverjas.constants import RANKS, SUITS
 from model_players import registry
@@ -99,6 +101,21 @@ class LobbyPlayer(unittest.TestCase):
                 self.assertTrue(all(type(p) is Opus56Player for p in game.players))
                 game._play_round(0, 5, 3, 1)
                 self.assertTrue(all(not p.hand for p in game.players))
+
+    @unittest.skipUnless(_TORCH_OK, "PyTorch not importable")
+    def test_plays_on_without_a_single_valid_deal(self):
+        from model_players.opus56_player import Opus56Player
+        propose = Opus56Player._propose
+
+        def none_valid(player):
+            hands, logw = propose(player)
+            return hands, np.full_like(logw, -np.inf)
+        with mock.patch.object(Opus56Player, "_propose", none_valid), \
+                mock.patch.multiple(main, AI_BID_DELAY=0.0, AI_PLAY_DELAY=0.0, TRICK_CLEAR_DELAY=0.0):
+            game = main.KlaverjasGame(human_seats={}, log_fn=lambda *a, **k: None, game_seed=6,
+                                      ai_strength="opus56")
+            game._play_round(0, 6, 3, 1)
+        self.assertTrue(all(not p.hand for p in game.players))
 
     def test_neural_takes_the_seat_when_the_network_is_missing(self):
         with mock.patch.dict(os.environ, {"OPUS56_MODEL_PATH": "models/no_such_file.pt"}), \

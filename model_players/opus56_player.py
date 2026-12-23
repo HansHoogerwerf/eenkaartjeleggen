@@ -164,7 +164,10 @@ class Opus56Player(main.Player):
             prior = self.brain.play(x)[0][legal].double()
             if self.worlds <= 0:
                 return legal[int(prior.argmax())]
-            states, weight = self._believable_deals()
+            deals = self._believable_deals()
+            if deals is None:
+                return legal[int(prior.argmax())]
+            states, weight = deals
             value = self._play_out(states, weight, legal, start)
             self.last_values = (prior, value)
             return legal[int((self.PRIOR * prior + (1 - self.PRIOR) * value).argmax())]
@@ -222,8 +225,11 @@ class Opus56Player(main.Player):
         keep, times = np.unique(idx, return_counts=True)
         return keep, times / n
 
-    def _believable_deals(self) -> tuple[E.State, np.ndarray]:
+    def _believable_deals(self) -> tuple[E.State, np.ndarray] | None:
+        """Likely deals and their weights; None if no proposal obeys every inference."""
         hands, logw = self._propose()
+        if not np.isfinite(logw).any():
+            return None
         for seat, c in self.plays:
             hands[:, seat, c] = True          # back to the original deal
         _, first = np.unique(np.packbits(hands.reshape(len(hands), -1), axis=1),
