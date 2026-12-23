@@ -5,3 +5,4 @@
 # Include only the production model
 !neural_best.pt
 !neural_gpu.pt
+!opus56.pt

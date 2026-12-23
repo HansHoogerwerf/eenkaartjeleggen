@@ -19,14 +19,17 @@ The public lobby options are drop-in model players, registered in
 `main.AI_PLAYER_FACTORIES` by `model_players/registry.py` (imported at startup
 by `app.py`):
 
-| Public option | Implementation |
-|---|---|
-| `opus` | `model_players/opus_player.py` — PIMC double-dummy card play + its own MC nat-aware bidder |
-| `mythos` | `model_players/mythos_player.py` — determinized alpha-beta card play + MC nat-aware bidder |
-| `neural` (default) | `model_players/pimc_player.py` — the neural net with **net-rollout search** for the first tricks (`neural/pimc.py`: the net proposes, playouts by the same net over 64 sampled deals judge, 128 on CUDA), **Mythos's** exact nat-aware search from 5 cards down, Mythos's MC bidder. `NEURAL_SEARCH=0` gives the plain net (`model_players/neural_mythos_player.py`) |
+| Public option | Shown as | Implementation |
+|---|---|---|
+| `opus` | Opus | `model_players/opus_player.py` — PIMC double-dummy card play + its own MC nat-aware bidder |
+| `neural` | Fable | `model_players/pimc_player.py` — the neural net with **net-rollout search** for the first tricks (`neural/pimc.py`: the net proposes, playouts by the same net over 64 sampled deals judge, 128 on CUDA), **Mythos's** exact nat-aware search from 5 cards down, Mythos's MC bidder. `NEURAL_SEARCH=0` gives the plain net (`model_players/neural_mythos_player.py`) |
+| `opus56` (default) | OpusV2 | `model_players/opus56_player.py` + `opus56_engine.py` — self-taught bidding and card networks (`models/opus56.pt`, trained by `tools/train_opus56.py`) + search over deals weighted by the others' bids and cards. `OPUS56_WORLDS=0` gives the plain networks. Falls back to `neural` without PyTorch or the network file |
 
-Only `opus`, `mythos`, and `neural` should be exposed by the app or accepted
-through `CONFIG.room.allowed_ai_strengths`.
+Only `opus`, `neural`, and `opus56` should be exposed by the app or accepted
+through `CONFIG.room.allowed_ai_strengths`. `mythos`
+(`model_players/mythos_player.py` — determinized alpha-beta card play + MC
+nat-aware bidder) left the lobby but stays registered for the tools, and
+`neural` still uses its bidder and endgame.
 
 Important distinctions:
 
@@ -35,11 +38,14 @@ Important distinctions:
   `expert_v2`, `neural`) still exist for tests, benchmarks, and training tools;
   the internal `expert`/`neural` profiles still use the old heuristic bidder.
   Do not expose internal profiles in the lobby.
-- No public opponent uses a *trained* bidder yet — the public `neural`/`mythos`
-  bidding is a hand-written Monte-Carlo round simulation. Training a neural
-  bidder is planned future work.
+- Only `opus56` uses a *trained* bidder; the public `neural` bidding is
+  Mythos's hand-written Monte-Carlo round simulation.
+- `opus56` needs `Player.observe_bid`, which the engine calls on every player
+  after each bid. Compare players with `tools/duel.py` (duplicate deals, error
+  bars); `opus56` beat `mythos`, `opus` and `neural` by 20-28 points per round
+  in Rotterdam (Dec 2026). Not benchmarked against them in Amsterdam.
 - `AI_CARD_BUDGET` (env, seconds per card decision, default 1.0) bounds the
-  Opus/Mythos search and, as the default of `NEURAL_PIMC_BUDGET`, the
+  Opus/Mythos/OpusV2 search and, as the default of `NEURAL_PIMC_BUDGET`, the
   `neural` opponent's net-rollout search (which halves its deals to 32 at
   most and then pauses when a decision runs over: fewer than 32 deals is
   worse than no search). Lower it on weak hardware. Neural card play needs
@@ -167,9 +173,9 @@ main.TRICK_CLEAR_DELAY = 0.0
 The benchmark baseline may need recalibration after AI strength changes. Note
 that `tools/ci_quality_gate.py` benchmarks the engine-internal profiles
 (`expert` vs `advanced`), which are no longer what the lobby exposes — the
-public opponents (`opus`/`mythos`/`neural`) are the drop-in model players and
+public opponents (`opus`/`neural`/`opus56`) are the drop-in model players and
 are not covered by the quality gate. `tools/ai_benchmark.py` does accept the
-drop-ins (`mythos`, `opus`, `neural_mythosbid`) as candidate or baseline, e.g.
+drop-ins (`mythos`, `opus`, `neural_mythosbid`, `pimc`, `opus56`) as candidate or baseline, e.g.
 `--candidate-strength neural_mythosbid --baseline-strength mythos --model <ckpt>`
 compares card play with the same bidder on both sides.
 
@@ -188,12 +194,12 @@ equal on both sides and is far less noisy (see `docs/neural-v4-campaign.md`).
 
 ## Deployment Notes
 
-- Docker image uses `python:3.12-slim`. Runtime dependencies in
+- Docker image uses `python:3.14-slim`. Runtime dependencies in
   `requirements.txt` are pinned on purpose: the VPS rebuilds the image on
   every deploy, and an unpinned gunicorn upgrade (26.x moved `packaging` into
   its `gevent` extra) once broke the acceptance deploy. Bump pins
   deliberately and keep `gunicorn[gevent]`.
-- GitHub Actions uses Python 3.11.
+- GitHub Actions uses Python 3.14 as well; numpy 2.5 needs at least 3.12.
 - Production deploy goes through `scripts/deploy.sh`.
 - Gunicorn must use one worker because WebSocket connections and rooms are process-local.
 - Acceptance deploy currently does not run the unittest/benchmark job before deploying from `develop`.

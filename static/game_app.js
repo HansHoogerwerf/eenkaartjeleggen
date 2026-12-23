@@ -181,7 +181,7 @@ function cancelAutoReconnect() {
 }
 
 let selectedMode = "score_limit";
-let selectedAiStrength = "neural";
+let selectedAiStrength = "opus56";
 let selectedRulesVariant = "rotterdam";
 let hasPendingRulesVariantSelection = false;
 
@@ -286,7 +286,7 @@ function cancelLobby() {
 
 function updateLobbySeats(lobby) {
     if (lobby && typeof lobby.ai_strength === "string") {
-        if (["opus", "mythos", "neural"].includes(lobby.ai_strength)) {
+        if (["opus", "neural", "opus56"].includes(lobby.ai_strength)) {
             selectedAiStrength = lobby.ai_strength;
         }
     }

@@ -90,8 +90,8 @@ const TRANSLATIONS = {
         "rules.label": "Rules:",
         "rules.rotterdam": "Rotterdam",
         "rules.amsterdam": "Amsterdam",
-        "ai.mythos": "Mythos",
-        "ai.neural": "Neural",
+        "ai.neural": "Fable",
+        "ai.opus56": "OpusV2",
 
         // ── Next Round modal ──
         "modal.round_finished": "Round Finished",
@@ -266,8 +266,8 @@ const TRANSLATIONS = {
         "rules.label": "Regels:",
         "rules.rotterdam": "Rotterdam",
         "rules.amsterdam": "Amsterdam",
-        "ai.mythos": "Mythos",
-        "ai.neural": "Neural",
+        "ai.neural": "Fable",
+        "ai.opus56": "OpusV2",
 
         // ── Volgende Ronde modal ──
         "modal.round_finished": "Ronde Afgelopen",
