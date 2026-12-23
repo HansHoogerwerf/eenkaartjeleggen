@@ -196,15 +196,49 @@ class TestEndgameSolverV2(unittest.TestCase):
         ai = _ai(0, trick_pts=[70, 60], roem_pts=[0, 20], declaring_team=0)
         # We declared and finish level on points+roem (90+10 vs 80+20): nat ->
         # we lose 162 + all roem (their 20 + the 10 we make in the search).
-        self.assertEqual(ai._endgame_round_value((20, 10, 20, 0)), -(162 + 30))
+        self.assertEqual(ai._endgame_round_value((20, 10, 20, 0, 3)), -(162 + 30))
         # One point more and it is a normal round: +1.
-        self.assertEqual(ai._endgame_round_value((21, 10, 20, 0)), 1)
+        self.assertEqual(ai._endgame_round_value((21, 10, 20, 0, 3)), 1)
         # Opponents declared and end level: they go nat, we get 162 + all roem.
         ai.declaring_team = 1
-        self.assertEqual(ai._endgame_round_value((20, 10, 20, 0)), 162 + 30)
-        # Pit: all 162 trick points give +100 roem.
+        self.assertEqual(ai._endgame_round_value((20, 10, 20, 0, 3)), 162 + 30)
+        # Pit: +100 roem for all 8 tricks; 162 points with a lost (worthless) trick
+        # is no pit, whether it was lost before or inside the search.
         ai = _ai(0, trick_pts=[140, 0], roem_pts=[0, 0], declaring_team=0)
-        self.assertEqual(ai._endgame_round_value((22, 0, 0, 0)), 162 + 100)
+        self.assertEqual(ai._endgame_round_value((22, 0, 0, 0, 1)), 162 + 100)
+        self.assertEqual(ai._endgame_round_value((22, 0, 0, 0, 3)), 162)
+        ai.tricks_won = [5, 1]
+        self.assertEqual(ai._endgame_round_value((22, 0, 0, 0, 1)), 162)
+
+    def test_every_search_knows_that_a_worthless_lost_trick_costs_the_pit(self):
+        from model_players.mythos_player import MythosPlayer, _card_int, _tables
+        from model_players.opus_player import OpusPlayer
+        # Trump spades, 6 tricks and 132 points for us.  South leads 7-heart: East wins
+        # 7-8-7-9 (0 points, 20 roem), then South trumps the last trick (20 + 10).
+        hands = {0: ["J♠"], 1: ["8♥", "7♦"], 2: ["7♣", "8♣"], 3: ["9♥", "9♦"]}
+        cards = lambda conv: {s: [conv(c) for c in cs] for s, cs in hands.items()}
+        card = lambda c: Card(c[-1], c[:-1])
+        for lost, want in ((0, 162 - 20), (1, 162 - 20)):
+            state = dict(trick_pts=[132, 0], roem_pts=[0, 0], tricks_won=[6 - lost, lost],
+                         declaring_team=0, trick_num=6)
+            ai = _ai(0, **state)
+            self.assertEqual(ai._endgame_minimax(cards(card), [(0, card("7♥"))], 1, "♠", {}), want)
+            o = OpusPlayer("O", 0, seat_idx=0, rng_seed=1)
+            m = MythosPlayer("M", 0, seat_idx=0, rng_seed=1)
+            for p in (o, m):
+                p.start_round()
+                for k, v in state.items():
+                    setattr(p, k, v)
+            o._dd_branch_limit, o._dd_nodes = None, 0
+            self.assertEqual(o._dd_search(cards(card), [(0, card("7♥"))], 1, "♠", 2, 132.0, 0.0, 0.0, 0.0,
+                                          1 | 2 * lost, float("-inf"), float("inf")), want)
+            conv = lambda c: _card_int(card(c))
+            m._t = "♣♦♥♠".index("♠")
+            m._eff, m._pts = _tables(m._t)
+            m._branch, m._nodes, m._deadline = 8, 0, float("inf")
+            self.assertEqual(m._ab(cards(conv), [(0, conv("7♥"))], 1, 2, 132.0, 0.0, 0.0, 0.0,
+                                   1 | 2 * lost, -1e18, 1e18), want)
+            self.assertEqual((m._terminal(162, 0, 0, 0, 1), o._dd_terminal(162, 0, 0, 0, 1)), (262, 262))
 
     def test_solver_forces_opponents_nat_over_raw_points(self):
         # Opponents declared and lead 72 vs 70 on totals; two cards each.

@@ -295,7 +295,7 @@ With complete information determinized, the AI runs **full-tree minimax** over t
 
 - The AI's team maximizes the round outcome, opponents minimize it.
 - Each completed trick adds its card points **plus the trick's roem** (`trick_roem_points`) to the winner's accumulator; the last trick adds the 10-point bonus.
-- At the end of the round `_endgame_round_value` adds the totals known so far, awards pit (+100 roem for all 162 trick points) and applies nat (a declaring team that does not strictly outscore the opponents on points + roem scores 0 while the opponents take 162 + all roem).
+- At the end of the round `_endgame_round_value` adds the totals known so far, awards pit (+100 roem for winning all 8 tricks; a lost trick can be worth 0 points, so 162 points alone do not prove it) and applies nat (a declaring team that does not strictly outscore the opponents on points + roem scores 0 while the opponents take 162 + all roem).
 - Memoization is applied per (hand state, trick state, next seat) tuple.
 
 ### Card Selection

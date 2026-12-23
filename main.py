@@ -451,6 +451,7 @@ class AIPlayer(Player):
 
         # Updated by KlaverjasGame before each trick so AI can adapt its strategy
         self.trick_pts: list[int] = [0, 0]
+        self.tricks_won: list[int] = [0, 0]
         self.roem_pts: list[int] = [0, 0]
         self.declaring_team: int = -1
         self.trick_num: int = 0          # current trick number (0-7)
@@ -470,6 +471,7 @@ class AIPlayer(Player):
     def start_round(self) -> None:
         super().start_round()
         self.trick_pts = [0, 0]
+        self.tricks_won = [0, 0]
         self.roem_pts = [0, 0]
         self.declaring_team = -1
         self.trick_num = 0
@@ -1791,7 +1793,7 @@ class AIPlayer(Player):
         hands: dict[int, list[Card]],
         trick_cards: list[tuple[int, Card]],
         next_seat: int,
-        acc: tuple[int, int, int, int] = (0, 0, 0, 0),
+        acc: tuple[int, int, int, int, int] = (0, 0, 0, 0, 0),
     ) -> tuple:
         hand_key = tuple(
             tuple(sorted(str(c) for c in hands[seat]))
@@ -1800,12 +1802,13 @@ class AIPlayer(Player):
         trick_key = tuple((seat, str(card)) for seat, card in trick_cards)
         return hand_key, trick_key, next_seat, acc
 
-    def _endgame_round_value(self, acc: tuple[int, int, int, int]) -> float:
+    def _endgame_round_value(self, acc: tuple[int, int, int, int, int]) -> float:
         """Value of a finished round from our team's perspective.
 
-        ``acc`` = (my trick pts, my roem, opp trick pts, opp roem) gained inside
-        the search; the round totals known so far (trick_pts / roem_pts) are
-        added, then pit (+100 roem for all 162 trick points) and nat (the
+        ``acc`` = (my trick pts, my roem, opp trick pts, opp roem, sides that won
+        a trick: 1 = mine, 2 = opponents, 3 = both) gained inside the search;
+        the round totals known so far (trick_pts / roem_pts / tricks_won) are
+        added, then pit (+100 roem for winning all 8 tricks) and nat (the
         declaring team must strictly outscore the opponents on points + roem,
         or scores 0 while the opponents take 162 + all roem) are applied
         exactly like KlaverjasGame does.  Returns our round points minus theirs.
@@ -1814,9 +1817,10 @@ class AIPlayer(Player):
         mr = self.roem_pts[self.team] + acc[1]
         ot = self.trick_pts[1 - self.team] + acc[2]
         orr = self.roem_pts[1 - self.team] + acc[3]
-        if mt >= TRICK_CARD_TOTAL:
+        # A lost trick can be worth 0 points, so the points alone do not prove a pit.
+        if mt >= TRICK_CARD_TOTAL and not (acc[4] & 2 or self.tricks_won[1 - self.team]):
             mr += 100
-        if ot >= TRICK_CARD_TOTAL:
+        if ot >= TRICK_CARD_TOTAL and not (acc[4] & 1 or self.tricks_won[self.team]):
             orr += 100
         my_total = mt + mr
         op_total = ot + orr
@@ -1833,7 +1837,7 @@ class AIPlayer(Player):
         next_seat: int,
         trump: str,
         memo: dict,
-        acc: tuple[int, int, int, int] = (0, 0, 0, 0),
+        acc: tuple[int, int, int, int, int] = (0, 0, 0, 0, 0),
         alpha: float = float("-inf"),
         beta: float = float("inf"),
     ) -> float:
@@ -1855,9 +1859,9 @@ class AIPlayer(Player):
             last_bonus = 10 if sum(len(h) for h in hands.values()) == 0 else 0
             trick_roem = trick_roem_points([card for _, card in trick_cards], trump)
             if SEAT_TEAMS[winner_seat] == self.team:
-                acc = (acc[0] + trick_pts + last_bonus, acc[1] + trick_roem, acc[2], acc[3])
+                acc = (acc[0] + trick_pts + last_bonus, acc[1] + trick_roem, acc[2], acc[3], acc[4] | 1)
             else:
-                acc = (acc[0], acc[1], acc[2] + trick_pts + last_bonus, acc[3] + trick_roem)
+                acc = (acc[0], acc[1], acc[2] + trick_pts + last_bonus, acc[3] + trick_roem, acc[4] | 2)
             return self._endgame_minimax(hands, [], winner_seat, trump, memo, acc, alpha, beta)
 
         if all(len(h) == 0 for h in hands.values()):
@@ -2303,6 +2307,7 @@ class KlaverjasGame:
                 p.declaring_team = declaring_team
 
         trick_pts = [0, 0]
+        tricks_won = [0, 0]
         roem_pts = [0, 0]
         trick_records: list[dict] = []
         roem_records: list[dict] = []
@@ -2312,6 +2317,7 @@ class KlaverjasGame:
             for p in self.players:
                 if isinstance(p, AIPlayer):
                     p.trick_pts = list(trick_pts)
+                    p.tricks_won = list(tricks_won)
                     p.roem_pts = list(roem_pts)
                     p.trick_num = trick_num
                     p.game_scores = list(self.scores)
@@ -2322,6 +2328,7 @@ class KlaverjasGame:
             winning_team = self.players[winner_idx].team
             bonus = 10 if trick_num == 7 else 0
             trick_pts[winning_team] += pts + bonus
+            tricks_won[winning_team] += 1
 
             roem_items = find_roem(cards_played, trump)
             if roem_items:
@@ -2377,9 +2384,10 @@ class KlaverjasGame:
             self.notify("trick_cleared", {"next_leader": winner_idx})
             leader = winner_idx
 
-        # Pit bonus: +100 roem if a team wins all trick points
+        # Pit bonus: +100 roem for winning all 8 tricks.  All 162 points are not
+        # enough: a trick of only 7s, 8s and 9s is worth nothing but still counts.
         for team in (0, 1):
-            if trick_pts[team] == TRICK_CARD_TOTAL:
+            if tricks_won[team] == 8:
                 roem_pts[team] += 100
                 roem_records.append({
                     "team": team,

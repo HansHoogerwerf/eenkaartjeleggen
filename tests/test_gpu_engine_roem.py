@@ -127,6 +127,34 @@ class TestGpuEngineRoemParity(unittest.TestCase):
         self.assertEqual(int(eng._last_round_pts[0, 0]), 0)
         self.assertEqual(int(eng._last_round_pts[0, 1]), 162 + 70)
 
+    def test_pit_needs_all_eight_tricks(self):
+        from tools.gpu_engine import KlaverjasGPUEngine
+        eng = KlaverjasGPUEngine(batch_size=1, device="cpu", feature_version=2)
+
+        def finish(plays):
+            """Play the last two tricks; team 0 has the first six and 132 points."""
+            eng.reset()
+            eng.trump[0], eng.declaring_team[0], eng.trick_num[0] = SUITS.index("♠"), 0, 6
+            eng.trick_leader[0] = eng.current_seat[0] = eng.cards_in_trick[0] = 0
+            eng.trick_cards[0] = eng.trick_seats[0] = -1
+            eng.trick_pts[0] = torch.tensor([132, 0])
+            eng.tricks_won[0] = torch.tensor([6, 0])
+            eng.roem_pts.zero_()
+            eng.game_scores.zero_()
+            eng.hands.zero_()
+            for seat, card in plays:
+                eng.hands[0, seat, CARD_INDEX[card]] = 1.0
+            for seat, card in plays:
+                self.assertEqual(int(eng.current_seat[0]), seat)
+                eng.step(torch.tensor([CARD_INDEX[card]]))
+            return eng._last_round_pts[0].tolist()
+        # East wins a worthless trick (and its 20 roem): 162 points, but no pit.
+        self.assertEqual(finish([(0, "7♥"), (1, "8♥"), (2, "7♣"), (3, "9♥"),
+                                 (3, "9♦"), (0, "J♠"), (1, "7♦"), (2, "8♣")]), [162, 20])
+        # The same points with every trick won.
+        self.assertEqual(finish([(0, "J♠"), (1, "8♥"), (2, "7♣"), (3, "9♥"),
+                                 (0, "7♠"), (1, "7♦"), (2, "8♣"), (3, "9♦")]), [262, 0])
+
     def test_dense_rewards_sum_to_the_sparse_round_reward(self):
         from tools.gpu_engine import KlaverjasGPUEngine
         torch.manual_seed(11)
