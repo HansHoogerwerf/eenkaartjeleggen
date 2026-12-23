@@ -181,7 +181,7 @@ function cancelAutoReconnect() {
 }
 
 let selectedMode = "score_limit";
-let selectedAiStrength = "neural";
+let selectedAiStrength = "opus56";
 let selectedRulesVariant = "rotterdam";
 let hasPendingRulesVariantSelection = false;
 
