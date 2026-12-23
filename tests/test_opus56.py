@@ -94,7 +94,7 @@ class SimulatorMatchesEngine(unittest.TestCase):
         self.assertEqual(float(st.result()[0]), t0 - t1)
         return st
 
-    def test_pit_counts_points_not_tricks(self):
+    def test_no_pit_after_losing_a_worthless_trick(self):
         def deal(deck, players, size):
             cards = {str(main.Card(s, r)): main.Card(s, r) for s in SUITS for r in RANKS}
             return [[cards[c] for c in hand.split()] for hand in ScriptedPlayer.HANDS]
@@ -102,8 +102,8 @@ class SimulatorMatchesEngine(unittest.TestCase):
             with mock.patch.object(main.Deck, "deal", deal):
                 st = self._round(1, variant, ScriptedPlayer, first=0)
             self.assertEqual((st.pts[0].tolist(), st.taken[0].tolist()), ([162, 0], [7, 1]))
-            # 162 + 100 pit, minus the 20 roem (7-8-9) in the lost trick.
-            self.assertEqual(float(st.result()[0]), 242)
+            # All points but no pit, and 20 roem (7-8-9) to the others.
+            self.assertEqual(float(st.result()[0]), 162 - 20)
 
     def test_rotterdam(self):
         for seed in range(150):

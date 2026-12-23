@@ -173,6 +173,7 @@ class NetRolloutEvaluator:
         e.trump.fill_(SUITS.index(trump))
         e.declaring_team.fill_(player.declaring_team if player.declaring_team in (0, 1) else 0)
         e.trick_pts.copy_(torch.tensor(player.trick_pts, dtype=torch.int32, device=dev).expand(B, 2))
+        e.tricks_won.copy_(torch.tensor(player.tricks_won, dtype=torch.int32, device=dev).expand(B, 2))
         e.roem_pts.copy_(torch.tensor(player.roem_pts, dtype=torch.int32, device=dev).expand(B, 2))
         e.game_scores.copy_(torch.tensor(player.game_scores, dtype=torch.int32, device=dev).expand(B, 2))
         e.round_num.fill_(max(0, player.round_num))

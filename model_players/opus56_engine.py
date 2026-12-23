@@ -184,7 +184,7 @@ class State:
 
     def result(self) -> torch.Tensor:
         """Round score of team 0 minus team 1, nat and pit included."""
-        tot = self.pts + self.roem + (self.pts == 162) * 100  # pit: all points, as in main.py
+        tot = self.pts + self.roem + (self.taken == 8) * 100
         d = self.declarer & 1
         mine = tot.gather(1, d[:, None])[:, 0]
         opp = tot.sum(1) - mine
