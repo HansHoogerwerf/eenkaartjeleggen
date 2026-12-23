@@ -10,3 +10,6 @@ gevent-websocket==0.10.1
 gunicorn[gevent]==27.0.1
 numpy==2.5.5
 packaging>=24,<27
+# Not used by the app, but torch installs it; its own index offers 78.1.0, which
+# has known vulnerabilities (CVE-2025-47273 and two in bundled packages).
+setuptools==84.2.1
