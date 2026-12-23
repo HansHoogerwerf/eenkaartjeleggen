@@ -60,3 +60,4 @@ static/icons/generate_icons.py
 models/*.npz
 models/*.pt
 !models/neural_best.pt
+!models/opus56.pt
